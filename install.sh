@@ -1,145 +1,145 @@
 #!/bin/bash
 
 echo "=========================================="
-echo "E-Paper Monitor Kurulum Scripti"
+echo "E-Paper Monitor Installation Script"
 echo "=========================================="
 echo ""
 
-# Renk kodları
+# Color codes
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-# Hata kontrolü fonksiyonu
+# Error check function
 check_error() {
     if [ $? -ne 0 ]; then
-        echo -e "${RED}❌ Hata: $1${NC}"
+        echo -e "${RED}❌ Error: $1${NC}"
         exit 1
     else
-        echo -e "${GREEN}✅ Başarılı: $1${NC}"
+        echo -e "${GREEN}✅ Success: $1${NC}"
     fi
 }
 
-# Root kontrolü
+# Root check
 if [ "$EUID" -eq 0 ]; then 
-    echo -e "${RED}Bu scripti root olarak çalıştırmayın!${NC}"
-    echo "Normal kullanıcı olarak çalıştırın: ./install.sh"
+    echo -e "${RED}Do not run this script as root!${NC}"
+    echo "Run as normal user: ./install.sh"
     exit 1
 fi
 
-echo -e "${YELLOW}1. Sistem güncelleniyor...${NC}"
+echo -e "${YELLOW}1. Updating system...${NC}"
 sudo apt-get update
-check_error "Sistem güncelleme"
+check_error "System update"
 
 echo ""
-echo -e "${YELLOW}2. Gerekli sistem paketleri yükleniyor...${NC}"
+echo -e "${YELLOW}2. Installing required system packages...${NC}"
 echo "   - python3-pip, python3-full, python3-venv"
 echo "   - python3-pil, python3-numpy"
 echo "   - fonts-dejavu-core, git"
-echo "   - swig (GPIO kütüphanesi için)"
+echo "   - swig (for GPIO library)"
 echo "   - liblgpio-dev, python3-lgpio (Raspberry Pi 5 GPIO)"
-echo "   - ffmpeg (video kayıt için)"
-echo "   - v4l-utils (USB capture kart için)"
+echo "   - ffmpeg (for video recording)"
+echo "   - v4l-utils (for USB capture card)"
 sudo apt-get install -y python3-pip python3-full python3-venv python3-pil python3-numpy fonts-dejavu-core git swig liblgpio-dev python3-lgpio ffmpeg v4l-utils
-check_error "Sistem paketleri"
+check_error "System packages"
 
 echo ""
-echo -e "${YELLOW}3. Virtual environment oluşturuluyor...${NC}"
+echo -e "${YELLOW}3. Creating virtual environment...${NC}"
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$SCRIPT_DIR"
 
 if [ ! -d "venv" ]; then
     python3 -m venv venv
-    check_error "Virtual environment oluşturma"
+    check_error "Creating virtual environment"
 else
-    echo -e "${GREEN}Virtual environment zaten mevcut${NC}"
+    echo -e "${GREEN}Virtual environment already exists${NC}"
 fi
 
 echo ""
-echo -e "${YELLOW}4. Python kütüphaneleri yükleniyor...${NC}"
+echo -e "${YELLOW}4. Installing Python libraries...${NC}"
 echo "   - psutil, gpiozero, pillow"
 echo "   - RPi.GPIO, spidev, lgpio"
-echo "   - requirements.txt dosyasından..."
+echo "   - from requirements.txt..."
 source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
-check_error "Python kütüphaneleri"
+check_error "Python libraries"
 
-# lgpio'yu ayrıca kur (Raspberry Pi 5 için önemli)
+# Install lgpio separately (important for Raspberry Pi 5)
 echo ""
-echo -e "${YELLOW}4.1. lgpio kütüphanesi kuruluyor (Raspberry Pi 5 için)...${NC}"
+echo -e "${YELLOW}4.1. Installing lgpio library (for Raspberry Pi 5)...${NC}"
 pip install lgpio
 if [ $? -ne 0 ]; then
-    echo -e "${YELLOW}⚠️  lgpio kurulumunda sorun oldu, ancak devam ediliyor...${NC}"
+    echo -e "${YELLOW}⚠️  Issue installing lgpio, but continuing...${NC}"
 else
-    echo -e "${GREEN}✅ lgpio başarıyla kuruldu${NC}"
+    echo -e "${GREEN}✅ lgpio installed successfully${NC}"
 fi
 
 echo ""
-echo -e "${YELLOW}5. Waveshare e-Paper kütüphanesi kontrol ediliyor...${NC}"
+echo -e "${YELLOW}5. Checking Waveshare e-Paper library...${NC}"
 if [ ! -d "$HOME/e-Paper" ]; then
-    echo "Waveshare kütüphanesi indiriliyor..."
+    echo "Downloading Waveshare library..."
     cd ~
     git clone https://github.com/waveshare/e-Paper.git
-    check_error "Waveshare kütüphanesi indirme"
+    check_error "Downloading Waveshare library"
     
     cd e-Paper/RaspberryPi_JetsonNano/python
     source "$SCRIPT_DIR/venv/bin/activate"
     pip install .
-    check_error "Waveshare kütüphanesi kurulum"
+    check_error "Installing Waveshare library"
 else
-    echo -e "${GREEN}Waveshare kütüphanesi zaten yüklü${NC}"
+    echo -e "${GREEN}Waveshare library already installed${NC}"
 fi
 
 echo ""
-echo -e "${YELLOW}6. Dosya izinleri ayarlanıyor...${NC}"
+echo -e "${YELLOW}6. Setting file permissions...${NC}"
 chmod +x "$SCRIPT_DIR/epaper_monitor.py"
-check_error "Dosya izinleri"
+check_error "File permissions"
 
 echo ""
-echo -e "${YELLOW}7. Kullanıcı izinleri kontrol ediliyor...${NC}"
+echo -e "${YELLOW}7. Checking user permissions...${NC}"
 if groups $USER | grep -q '\bgpio\b'; then
-    echo -e "${GREEN}Kullanıcı GPIO grubunda${NC}"
+    echo -e "${GREEN}User is in GPIO group${NC}"
 else
-    echo -e "${YELLOW}Kullanıcı GPIO grubuna ekleniyor...${NC}"
+    echo -e "${YELLOW}Adding user to GPIO group...${NC}"
     sudo usermod -a -G gpio,spi $USER
-    echo -e "${GREEN}✅ GPIO ve SPI gruplarına eklendi${NC}"
-    echo -e "${YELLOW}⚠️  Değişikliklerin etkili olması için sistemi yeniden başlatın: sudo reboot${NC}"
+    echo -e "${GREEN}✅ Added to GPIO and SPI groups${NC}"
+    echo -e "${YELLOW}⚠️  Reboot system for changes to take effect: sudo reboot${NC}"
 fi
 
 echo ""
-echo -e "${YELLOW}8. SPI durumu kontrol ediliyor...${NC}"
+echo -e "${YELLOW}8. Checking SPI status...${NC}"
 if lsmod | grep -q spi_; then
-    echo -e "${GREEN}SPI zaten etkin${NC}"
+    echo -e "${GREEN}SPI is already enabled${NC}"
 else
-    echo -e "${YELLOW}⚠️  SPI etkin değil. Lütfen manuel olarak etkinleştirin:${NC}"
+    echo -e "${YELLOW}⚠️  SPI is not enabled. Please enable manually:${NC}"
     echo "  sudo raspi-config"
     echo "  Interface Options > SPI > Enable"
-    echo "  Sonra sistemi yeniden başlatın: sudo reboot"
+    echo "  Then reboot system: sudo reboot"
 fi
 
 echo ""
 echo "=========================================="
-echo -e "${GREEN}✅ Kurulum tamamlandı!${NC}"
+echo -e "${GREEN}✅ Installation complete!${NC}"
 echo "=========================================="
 echo ""
-echo -e "${YELLOW}Programı çalıştırmak için:${NC}"
+echo -e "${YELLOW}To run the program:${NC}"
 echo "  cd $SCRIPT_DIR"
 echo "  sudo venv/bin/python3 epaper_monitor.py"
 echo ""
-echo -e "${YELLOW}Not: GPIO erişimi için 'sudo' gereklidir!${NC}"
+echo -e "${YELLOW}Note: 'sudo' is required for GPIO access!${NC}"
 echo ""
-echo -e "${YELLOW}Otomatik başlatma için servis kurmak isterseniz:${NC}"
+echo -e "${YELLOW}To set up service for auto-start:${NC}"
 echo "  sudo cp $SCRIPT_DIR/epaper-monitor.service /etc/systemd/system/"
 echo "  sudo systemctl daemon-reload"
 echo "  sudo systemctl enable epaper-monitor.service"
 echo "  sudo systemctl start epaper-monitor.service"
 echo ""
-echo -e "${YELLOW}⚠️  Önemli Hatırlatmalar:${NC}"
-echo "  1. SPI'yi etkinleştirin: sudo raspi-config > Interface Options > SPI"
-echo "  2. GPIO/SPI grup değişikliği için sistemi yeniden başlatın: sudo reboot"
-echo "  3. İlk çalıştırmada 'sudo' kullanmayı unutmayın!"
+echo -e "${YELLOW}⚠️  Important Reminders:${NC}"
+echo "  1. Enable SPI: sudo raspi-config > Interface Options > SPI"
+echo "  2. Reboot system for GPIO/SPI group changes: sudo reboot"
+echo "  3. Don't forget to use 'sudo' on first run!"
 echo ""
-echo -e "${GREEN}E-Paper HAT bilgisi: 2.7\" (176x264 piksel)${NC}"
+echo -e "${GREEN}E-Paper HAT info: 2.7\" (176x264 pixels)${NC}"
 echo ""
