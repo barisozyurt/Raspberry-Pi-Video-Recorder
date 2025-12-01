@@ -1,0 +1,16 @@
+[Unit]
+Description=E-Paper Monitor Service
+After=network.target
+
+[Service]
+Type=simple
+User=emre
+WorkingDirectory=/home/emre/recorder
+ExecStart=/home/emre/recorder/venv/bin/python3 /home/emre/recorder/epaper_monitor.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

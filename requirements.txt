@@ -1,0 +1,5 @@
+psutil
+gpiozero
+pillow
+RPi.GPIO
+spidev
